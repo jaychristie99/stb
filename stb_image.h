@@ -2214,24 +2214,19 @@ stbi_inline static int stbi__jpeg_huff_decode(stbi__jpeg *j, stbi__huffman *h)
    return h->values[c];
 }
 
-// bias[n] = (-1<<n) + 1
-static const int stbi__jbias[16] = {0,-1,-3,-7,-15,-31,-63,-127,-255,-511,-1023,-2047,-4095,-8191,-16383,-32767};
-
 // combined JPEG 'receive' and JPEG 'extend', since baseline
 // always extends everything it receives.
 stbi_inline static int stbi__extend_receive(stbi__jpeg *j, int n)
 {
-   unsigned int k;
-   int sgn;
+   unsigned int k, neg;
    if (j->code_bits < n) stbi__grow_buffer_unsafe(j);
    if (j->code_bits < n) return 0; // ran out of bits from stream, return 0s intead of continuing
 
-   sgn = j->code_buffer >> 31; // sign bit always in MSB; 0 if MSB clear (positive), 1 if MSB set (negative)
-   k = stbi_lrot(j->code_buffer, n);
-   j->code_buffer = k & ~stbi__bmask[n];
-   k &= stbi__bmask[n];
+   k = j->code_buffer;
+   neg = ~(unsigned int)((int)k >> 31); // all ones if the MSB is clear (negative value), else 0
+   j->code_buffer = k << n;
    j->code_bits -= n;
-   return k + (stbi__jbias[n] & (sgn - 1));
+   return (int)((k >> (32 - n)) - (neg >> (32 - n))); // 1 <= n <= 15; subtracts 2^n - 1 if negative
 }
 
 // get some unsigned bits
